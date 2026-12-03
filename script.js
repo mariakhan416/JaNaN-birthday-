@@ -770,23 +770,48 @@ document.addEventListener('DOMContentLoaded', () => {
   const song = document.getElementById('birthday-song');
   const toggle = document.getElementById('music-toggle');
   if (!song || !toggle) return;
+
+  song.preload = 'auto';
+
+  const setPlaying = (playing) => {
+    toggle.textContent = playing ? 'Ⅱ Pause Song' : '▶ Play Song';
+    toggle.setAttribute('aria-label', playing ? 'Pause birthday song' : 'Play birthday song');
+  };
+
+  const startSong = async () => {
+    if (!song.paused) return true;
+    try {
+      await song.play();
+      setPlaying(true);
+      return true;
+    } catch (error) {
+      setPlaying(false);
+      return false;
+    }
+  };
+
+  // Try autoplay when the page opens. If the browser blocks sound,
+  // start automatically on the visitor's first tap/click/key press.
+  startSong();
+  const firstInteraction = async () => {
+    if (await startSong()) {
+      document.removeEventListener('pointerdown', firstInteraction);
+      document.removeEventListener('keydown', firstInteraction);
+    }
+  };
+  document.addEventListener('pointerdown', firstInteraction);
+  document.addEventListener('keydown', firstInteraction);
+
   toggle.addEventListener('click', async () => {
     if (song.paused) {
-      try {
-        await song.play();
-        toggle.textContent = 'Ⅱ Pause Song';
-        toggle.setAttribute('aria-label', 'Pause birthday song');
-      } catch (error) {
-        toggle.textContent = 'Tap to Play Song';
-      }
+      await startSong();
     } else {
       song.pause();
-      toggle.textContent = '▶ Play Song';
-      toggle.setAttribute('aria-label', 'Play birthday song');
+      setPlaying(false);
     }
   });
-  song.addEventListener('ended', () => {
-    toggle.textContent = '▶ Play Song';
-    toggle.setAttribute('aria-label', 'Play birthday song');
-  });
+
+  song.addEventListener('play', () => setPlaying(true));
+  song.addEventListener('pause', () => setPlaying(false));
+  song.addEventListener('ended', () => setPlaying(false));
 });
